@@ -2,9 +2,11 @@ package io.github.robotbino.employeemanager.common;
 
 import io.github.robotbino.employeemanager.auth.AuthenticationController;
 import io.github.robotbino.employeemanager.auth.AuthenticationService;
+import io.github.robotbino.employeemanager.auth.EmailAlreadyRegisteredException;
 import io.github.robotbino.employeemanager.employee.EmployeeController;
 import io.github.robotbino.employeemanager.employee.EmployeeNotFoundException;
 import io.github.robotbino.employeemanager.employee.EmployeeService;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -13,6 +15,8 @@ import org.springframework.security.authentication.InternalAuthenticationService
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.sql.SQLException;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -52,6 +56,22 @@ class GlobalExceptionHandlerTest {
         doThrow(new DataIntegrityViolationException("constraint")).when(employees).deleteEmployee(7L);
         expectError(delete("/employee/delete/7"), 400,
                 "Some details could not be saved. Check for missing or very long values.", "/employee/delete/7");
+    }
+
+    @Test
+    void emailAlreadyRegisteredIsA409() throws Exception {
+        when(auth.register(any())).thenThrow(new EmailAlreadyRegisteredException());
+        expectError(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"),
+                409, "An account with this email already exists.", "/api/v1/auth/register");
+    }
+
+    @Test
+    void uniqueViolationFromTheDatabaseIsA409() throws Exception {
+        var cause = new ConstraintViolationException("duplicate", new SQLException(),
+                ConstraintViolationException.ConstraintKind.UNIQUE, "email");
+        when(auth.register(any())).thenThrow(new DataIntegrityViolationException("duplicate", cause));
+        expectError(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("{}"),
+                409, "That value is already in use.", "/api/v1/auth/register");
     }
 
     @Test

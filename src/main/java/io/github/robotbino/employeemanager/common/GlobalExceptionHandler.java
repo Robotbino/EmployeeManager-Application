@@ -1,6 +1,8 @@
 package io.github.robotbino.employeemanager.common;
 
+import io.github.robotbino.employeemanager.auth.EmailAlreadyRegisteredException;
 import io.github.robotbino.employeemanager.employee.EmployeeNotFoundException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -42,10 +44,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.FORBIDDEN, "You are not allowed to do that.", new HttpHeaders(), request);
     }
 
-    //No column is unique yet, so this means a missing or overlong value. Add a 409 with the first unique constraint
+    @ExceptionHandler(EmailAlreadyRegisteredException.class)
+    public ResponseEntity<Object> handleEmailTaken(EmailAlreadyRegisteredException e, WebRequest request) {
+        return respond(HttpStatus.CONFLICT, e.getMessage(), new HttpHeaders(), request);
+    }
+
+    //Mostly a missing or overlong value. A unique violation gets here when two requests save the same value at once
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleInvalidData(DataIntegrityViolationException e, WebRequest request) {
         logger.warn("Rejected by the database", e);
+        if (e.getCause() instanceof ConstraintViolationException violation
+                && violation.getKind() == ConstraintViolationException.ConstraintKind.UNIQUE) {
+            return respond(HttpStatus.CONFLICT, "That value is already in use.", new HttpHeaders(), request);
+        }
         return respond(HttpStatus.BAD_REQUEST, "Some details could not be saved. Check for missing or very long values.",
                 new HttpHeaders(), request);
     }

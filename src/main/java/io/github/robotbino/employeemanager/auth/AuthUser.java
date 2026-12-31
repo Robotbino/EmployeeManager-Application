@@ -23,7 +23,9 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "auth_user")  // Add explicit table name
+//Two accounts with one email would lock both out, because login finds the account by email
+@Table(name = "auth_user",
+        uniqueConstraints = @UniqueConstraint(name = "uk_auth_user_email", columnNames = "email"))
 public class AuthUser implements UserDetails {
 
     @Id

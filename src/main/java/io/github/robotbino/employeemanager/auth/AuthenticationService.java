@@ -28,6 +28,9 @@ public class AuthenticationService {
     @Transactional
     public AuthenticationResponse register(RegisterRequest request)
     {
+        if (repository.existsByEmail(request.getEmail())) {
+            throw new EmailAlreadyRegisteredException();
+        }
 
         var user = AuthUser.builder()
                 .firstName(request.getFirstName())

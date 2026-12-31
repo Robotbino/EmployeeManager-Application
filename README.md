@@ -99,6 +99,7 @@ to an MVP. The first two, requiring a token and returning clear errors, are done
     │   │   │   ├── AuthenticationController.java # /api/v1/auth/**
     │   │   │   ├── AuthenticationService.java    # register / authenticate
     │   │   │   ├── AuthRepository.java           # findByEmail
+    │   │   │   ├── EmailAlreadyRegisteredException.java # Thrown for a repeat registration
     │   │   │   ├── AuthUser.java                 # Account entity (table auth_user); implements UserDetails
     │   │   │   ├── Role.java                     # USER, ADMIN
     │   │   │   └── dto/
@@ -118,6 +119,7 @@ to an MVP. The first two, requiring a token and returning clear errors, are done
     │       └── application.yml                   # Port, datasource, JPA, JWT and logging settings
     └── test/java/io/github/robotbino/employeemanager/
         ├── EmployeeManagerApplicationTests.java  # contextLoads (needs MySQL)
+        ├── auth/AuthenticationServiceTest.java          # Repeat registrations (no database)
         ├── common/GlobalExceptionHandlerTest.java        # Error statuses and messages (no database)
         ├── employee/EmployeeControllerSecurityTest.java  # Token rules for /employee/** (no database)
         └── employee/EmployeeServiceTest.java             # Unknown ids on update and delete (no database)
@@ -217,6 +219,7 @@ Errors raised while handling a request share one shape:
 | `401` | The email or password is wrong at login |
 | `403` | The token is missing, expired or invalid. Spring writes this body, so it has no `message` |
 | `404` | The employee or the URL does not exist |
+| `409` | The email is already registered |
 | `500` | Anything unexpected. The details go to the log, not to the client |
 
 ### Authentication Endpoints
@@ -238,8 +241,7 @@ Content-Type: application/json
 ```
 
 Creates an account with role `USER` and the BCrypt hash of the password, then returns a token
-straight away. There is no uniqueness check on `email`: registering the same address twice creates
-two rows (see [Known Limitations](#known-limitations)).
+straight away. Each email can be registered once; a second attempt is a `409`.
 
 **Response:**
 ```json
@@ -416,7 +418,8 @@ chatty for anything else; turn it down before deploying.
   token, that a valid token works, and that expired, malformed, wrongly signed and unknown-user tokens
   are rejected. It needs no database.
 - `GlobalExceptionHandlerTest` checks the status and message of each kind of error, and
-  `EmployeeServiceTest` checks unknown ids. Neither needs a database.
+  `EmployeeServiceTest` checks unknown ids. `AuthenticationServiceTest` checks repeat registrations.
+  None of them needs a database.
 - `EmployeeManagerApplicationTests` is the Spring Initializr `contextLoads()` test. It boots the full
   context against the MySQL in `application.yml`, so it fails when that database is not running, and
   it needs `JWT_SECRET` and `DB_PASSWORD`.
@@ -458,6 +461,11 @@ directory.
 ### Issue: Token Expired
 **Solution**: log in again to get a new token. Tokens expire after 24 hours.
 
+### Issue: `Error executing DDL` mentioning `uk_auth_user_email` at startup
+**Solution**: a "can't drop" warning on the first start is harmless. A "duplicate entry" warning means
+`auth_user` already holds the same email twice, so the unique rule was not added and those accounts
+cannot log in. Remove the extra rows and restart.
+
 ### Issue: CORS Errors
 **Solution**: CORS is configured in `CorsConfig.java`, which allows any `http://localhost` port with
 `GET`, `POST`, `PUT`, `DELETE` and `OPTIONS`. Add your origin there if your client runs elsewhere.
@@ -472,16 +480,13 @@ These are stated plainly rather than hidden. The first two are the subject of
 - **No export.** CO-03 adds a CSV export endpoint.
 - **Roles exist but nothing uses them.** Every registration is `USER`, nothing assigns `ADMIN`, and
   no endpoint checks a role, so anyone who registers can add, edit and delete employees.
-- **Duplicate accounts are possible.** `register` does not check for an existing email and
-  `AuthUser.email` has no unique constraint, so the same address can be registered twice. After
-  that, `findByEmail` has more than one row to choose from.
 - **Schema by `ddl-auto: update`.** Hibernate creates and alters the tables at startup. There is no
   Flyway or Liquibase, so there is no record of schema changes and no way to roll one back.
 - **Logging is wide open.** `application.yml` runs the application package, Hibernate SQL, Spring
   transactions, JDBC and Spring Security at `DEBUG`, with `show-sql` on and
   `org.hibernate.type.descriptor.sql.BasicBinder` at `TRACE`, which is meant to print every bound
   SQL parameter. Fine on a laptop, not anywhere else.
-- **Few tests.** Only the token rules, error handling and unknown ids are covered. `contextLoads` still needs a live MySQL.
+- **Few tests.** Only the token rules, error handling, unknown ids and repeat registrations are covered. `contextLoads` still needs a live MySQL.
 - **No CI.** Nothing runs on push.
 - **No deployed instance.** Everything runs locally.
 
@@ -498,7 +503,7 @@ Then, in no particular order:
 
 - [x] Move the JWT secret and the database password out of the source and into the environment
 - [ ] Role-based endpoint restrictions on top of CO-00, and a way to grant `ADMIN`
-- [ ] A unique constraint on `auth_user.email`, with a clean error for a duplicate registration
+- [x] A unique constraint on `auth_user.email`, with a clean error for a duplicate registration
 - [ ] Refresh token implementation
 - [ ] Email verification for registration
 - [ ] Password reset functionality
