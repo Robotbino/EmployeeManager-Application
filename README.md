@@ -79,7 +79,7 @@ to an MVP. The first, requiring a token on the employee endpoints, is done.
 
 ```
 .
-├── .env.example                              # Copy to .env and add your JWT key
+├── .env.example                              # Copy to .env and add your JWT key and DB password
 ├── docs/
 │   ├── architecture-mvp.html                 # Architecture and the four scoped MVP changes
 │   └── expansion-plan.md
@@ -147,7 +147,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/employeemanager
     username: root
-    password: password            # placeholder: change it, or override it at launch
+    password: ${DB_PASSWORD}      # read from .env or the environment
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -156,9 +156,9 @@ spring:
     show-sql: true
 ```
 
-Either edit `username` and `password` to match your MySQL user, or leave the file alone and override
-them when you launch, for example with the environment variables `SPRING_DATASOURCE_USERNAME` and
-`SPRING_DATASOURCE_PASSWORD`. With `ddl-auto: update`, the `auth_user` and `employee` tables are
+Put your MySQL password in `.env` (see [Installation & Running](#installation--running)), never in this
+file. If you don't use `root`, override the user with the environment variable
+`SPRING_DATASOURCE_USERNAME`. With `ddl-auto: update`, the `auth_user` and `employee` tables are
 created on the first run; there are no migration scripts.
 
 ## Installation & Running
@@ -169,11 +169,12 @@ git clone https://github.com/Robotbino/EmployeeManager-Application.git
 cd EmployeeManager-Application
 ```
 
-2. **Create your JWT key**: copy `.env.example` to `.env` in the project root and paste in the output of:
+2. **Create your `.env`**: copy `.env.example` to `.env` in the project root. Set `DB_PASSWORD` to your
+   MySQL password, and `JWT_SECRET` to the output of:
 ```bash
 openssl rand -base64 32
 ```
-The application does not start without `JWT_SECRET`.
+`.env` is ignored by git. The application does not start without both values.
 
 3. **Build the project**
 ```bash
@@ -344,7 +345,7 @@ Authorization: Bearer {token}
 1. User registers or logs in with credentials
 2. Server validates the credentials and generates a JWT
 3. Client stores the token and sends it as `Authorization: Bearer <token>`. The Angular client does
-   this with an HTTP interceptor (see the "As built" sheet in `docs/architecture-mvp.html`)
+   this with an HTTP interceptor (see the request map in `docs/architecture-mvp.html`)
 4. On each request that carries a token, the filter validates it and the request runs as that user.
    Anything else outside `/api/v1/auth/**` is rejected with a `403`
 
@@ -392,10 +393,10 @@ chatty for anything else; turn it down before deploying.
   are rejected. It needs no database.
 - `EmployeeManagerApplicationTests` is the Spring Initializr `contextLoads()` test. It boots the full
   context against the MySQL in `application.yml`, so it fails when that database is not running, and
-  it needs `JWT_SECRET`.
+  it needs `JWT_SECRET` and `DB_PASSWORD`.
 
 ```bash
-./mvnw test        # needs MySQL up and JWT_SECRET set
+./mvnw test        # needs MySQL up and .env filled in
 ./mvnw test -Dtest=EmployeeControllerSecurityTest   # no database needed
 ```
 
@@ -414,7 +415,7 @@ There is no CI; nothing runs on push.
 
 ### Issue: Database Connection Failed
 **Solution**: verify MySQL is running on `localhost:3306`, that the `employeemanager` database exists,
-and that the credentials in `application.yml` (not `application.properties`) match your MySQL user.
+that `DB_PASSWORD` in `.env` is right, and that the username in `application.yml` matches your MySQL user.
 
 ### Issue: `mvnw clean install` fails in the test phase
 **Solution**: the `contextLoads` test needs the database. Start MySQL first, or build with
@@ -425,7 +426,7 @@ and that the credentials in `application.yml` (not `application.properties`) mat
 old. Tokens issued before the signing key changed no longer work. If the token is fine, an unhandled
 server error also shows up as a `403` today; check the application log.
 
-### Issue: `Could not resolve placeholder 'JWT_SECRET'`
+### Issue: `Could not resolve placeholder 'JWT_SECRET'` (or `'DB_PASSWORD'`)
 **Solution**: create `.env` from `.env.example`, and run the app with the project root as its working
 directory.
 
@@ -451,8 +452,6 @@ These are stated plainly rather than hidden. The first three are the subject of
 - **No pagination or search.** `GET /employee/all` returns every row. CO-02 replaces it with a paged,
   searchable endpoint.
 - **No export.** CO-03 adds a CSV export endpoint.
-- **Database credentials are in the repo.** `application.yml` ships `root` / `password` with no
-  environment indirection or profile.
 - **Roles exist but nothing uses them.** Every registration is `USER`, nothing assigns `ADMIN`, and
   no endpoint checks a role, so anyone who registers can add, edit and delete employees.
 - **Duplicate accounts are possible.** `register` does not check for an existing email and
@@ -479,8 +478,7 @@ The four MVP change orders come first, in the order the architecture doc gives t
 
 Then, in no particular order:
 
-- [x] Move the JWT secret out of the source and into the environment
-- [ ] Do the same for the database credentials
+- [x] Move the JWT secret and the database password out of the source and into the environment
 - [ ] Role-based endpoint restrictions on top of CO-00, and a way to grant `ADMIN`
 - [ ] A unique constraint on `auth_user.email`, with a clean error for a duplicate registration
 - [ ] Refresh token implementation
