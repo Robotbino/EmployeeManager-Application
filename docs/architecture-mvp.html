@@ -2,817 +2,485 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Employee Manager — System Architecture &amp; MVP Roadmap</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Manager: Architecture and MVP Roadmap</title>
+<meta name="description" content="How a request travels through Employee Manager, and the changes that finish the MVP.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Poppins:wght@500&display=swap" rel="stylesheet">
 <style>
+  /* Palette and fonts come from the Angular client (src/styles.scss), so the docs and the app match. */
   :root {
-    --paper: #F7F9FB;
-    --grid: rgba(32, 86, 199, 0.05);
-    --grid-strong: rgba(32, 86, 199, 0.09);
-    --ink: #16233B;
-    --ink-soft: #51617D;
-    --line: #C6D2E4;
-    --line-strong: #8FA5C4;
-    --accent: #2056C7;
-    --card: #FFFFFF;
-    --card-tint: #EEF3FA;
-    --new: #12734A;   --new-bg: #E2F3EA;   --new-line: #2E9E6B;
-    --mod: #9A5800;   --mod-bg: #FBEFD9;   --mod-line: #C98A1B;
-    --prio: #B3261E;  --prio-bg: #FAE6E4;  --prio-line: #D4645C;
-    --store: #6D28D9; --store-bg: #F0E9FC;
-    --shadow: 0 1px 2px rgba(22, 35, 59, 0.06), 0 6px 20px rgba(22, 35, 59, 0.05);
+    color-scheme: light;
+    --ground: #F4EDE1;
+    --surface: #FFFFFF;
+    --inset: #FAF6EE;
+    --text: #2A2A28;
+    --text-2: #5C574E;
+    --accent: #4A5E41;
+    --hot: #9C4E2F;
+    --danger: #93291F;
+    --border: #E4DBCA;
+    --border-strong: #CDC1AB;
+    --code-bg: rgba(74, 94, 65, .10);
+
+    /* The map sits on its own sage field */
+    --field: #37472F;
+    --field-2: #425538;
+    --field-line: #64795A;
+    --field-text: #F5F0E4;
+    --field-text-2: #CFD9C5;
+    --node: #FBF7EF;
+    --node-text: #2A2A28;
+    --node-text-2: #5C574E;
+    --trace: #F0B48F;
+    --stop: #FFB3A3;
+
+    --head: 'Poppins', system-ui, sans-serif;
+    --body: 'IBM Plex Sans', system-ui, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+    --ease: cubic-bezier(.16, 1, .3, 1);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #0C1A2E;
-      --grid: rgba(148, 197, 255, 0.055);
-      --grid-strong: rgba(148, 197, 255, 0.10);
-      --ink: #DBE7F6;
-      --ink-soft: #93A7C4;
-      --line: #29456B;
-      --line-strong: #3E608D;
-      --accent: #7FB0FF;
-      --card: #10223B;
-      --card-tint: #16294699;
-      --new: #5BD394;  --new-bg: #14382A;  --new-line: #2E9E6B;
-      --mod: #F5B84D;  --mod-bg: #3A2E14;  --mod-line: #C98A1B;
-      --prio: #FF8A7E; --prio-bg: #401E1B; --prio-line: #C25A52;
-      --store: #C4A5F5; --store-bg: #2A2046;
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
+      color-scheme: dark;
+      --ground: #3A362F;
+      --surface: #48433A;
+      --inset: #322E29;
+      --text: #F5EBDB;
+      --text-2: #C9C2B5;
+      --accent: #B8D4AA;
+      --hot: #EBAF8B;
+      --danger: #F7A897;
+      --border: #5E584C;
+      --border-strong: #726B5D;
+      --code-bg: rgba(184, 212, 170, .14);
+      --field: #28321F;
+      --field-2: #344129;
+      --field-line: #596B4C;
+      --node: #48433A;
+      --node-text: #F5EBDB;
+      --node-text-2: #C9C2B5;
     }
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { scroll-behavior: smooth; }
-  body {
-    font-family: "IBM Plex Serif", Georgia, serif;
-    font-size: 1rem;
-    line-height: 1.7;
-    color: var(--ink);
-    background-color: var(--paper);
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-      linear-gradient(var(--grid-strong) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px);
-    background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
-  }
-  ::selection { background: var(--accent); color: var(--paper); }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scrollbar-color: var(--border-strong) var(--ground); -webkit-text-size-adjust: 100%; }
+  body { background: var(--ground); color: var(--text); font: 400 1rem/1.65 var(--body); -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent); color: var(--ground); }
+  h1, h2, h3 { font-family: var(--head); font-weight: 500; line-height: 1.2; text-wrap: balance; }
+  a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  code { font: .875em var(--mono); background: var(--code-bg); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+  .wrap { width: min(1160px, 100% - 48px); margin-inline: auto; }
 
-  h1, h2, h3 { font-family: "IBM Plex Sans", system-ui, sans-serif; text-wrap: balance; }
-  .mono { font-family: "IBM Plex Mono", Consolas, monospace; }
-  a { color: var(--accent); }
-  a:focus-visible, button:focus-visible, summary:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px;
-  }
+  /* Opening */
+  header { padding: 72px 0 56px; }
+  h1 { font-size: clamp(2.1rem, 5vw, 3.5rem); letter-spacing: -.025em; line-height: 1.08; max-width: 22ch; }
+  .intro { margin-top: 24px; max-width: 62ch; font-size: 1.125rem; color: var(--text-2); }
+  .stack { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 8px 40px; }
+  .stack dt { font-size: .875rem; color: var(--text-2); }
+  .stack dd { font-weight: 600; }
 
-  /* ---------- Nav ---------- */
-  nav {
-    position: sticky; top: 0; z-index: 40;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line);
-  }
-  nav .inner {
-    max-width: 1120px; margin: 0 auto; padding: 0 24px;
-    display: flex; align-items: center; gap: 4px;
-    height: 52px; overflow-x: auto;
-  }
-  nav .doc-id {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em;
-    color: var(--accent); margin-right: auto; white-space: nowrap;
-  }
-  nav a.navlink {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.7rem; font-weight: 500; letter-spacing: 0.08em;
-    text-transform: uppercase; text-decoration: none;
-    color: var(--ink-soft); padding: 6px 10px; border-radius: 4px;
-    white-space: nowrap; transition: color 120ms, background 120ms;
-  }
-  nav a.navlink:hover { color: var(--accent); background: var(--card-tint); }
+  /* Map */
+  .map { background: var(--field); color: var(--field-text); padding: 56px 0 64px; }
+  .map :focus-visible { outline-color: var(--trace); }
+  .map h2, .changes h2 { font-size: clamp(1.6rem, 3vw, 2.125rem); letter-spacing: -.015em; }
+  .map-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px; }
+  .map-head p { margin-top: 10px; max-width: 56ch; color: var(--field-text-2); }
+  .views { display: inline-flex; background: var(--field-2); border-radius: 8px; padding: 4px; }
+  .views button, .requests button { font: 500 .9375rem var(--body); color: var(--field-text); background: none; border: 0; cursor: pointer; }
+  .views button { padding: 9px 18px; border-radius: 6px; }
+  .views button:hover { background: var(--field-line); }
+  .views button[aria-pressed="true"] { background: #FBF7EF; color: #2A2A28; }
 
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 56px 24px 96px; }
-  section { scroll-margin-top: 72px; }
+  .map-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 48px; margin-top: 40px; align-items: start; }
+  .board { position: relative; display: grid; gap: 28px; }
+  .board svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+  .wire { fill: none; stroke: var(--field-line); stroke-width: 2; }
+  .wire.off { stroke-dasharray: 3 6; }
+  .wire.on { stroke: var(--trace); stroke-width: 3.5; stroke-linecap: round; }
+  .wire.stop { stroke: var(--stop); }
 
-  /* ---------- Header / title block ---------- */
-  .eyebrow {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.72rem; font-weight: 600;
-    letter-spacing: 0.16em; text-transform: uppercase;
-    color: var(--accent);
-  }
-  header.doc h1 {
-    font-size: clamp(1.9rem, 4vw, 2.7rem);
-    font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
-    margin: 10px 0 28px; max-width: 24ch;
-  }
-  .titleblock {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    border: 1.5px solid var(--line-strong);
-    background: var(--card);
-    box-shadow: var(--shadow);
-  }
-  .titleblock .cell {
-    padding: 12px 16px 14px;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-  }
-  .titleblock .cell dt {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.62rem; font-weight: 600;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--ink-soft); margin-bottom: 3px;
-  }
-  .titleblock .cell dd {
-    font-family: "IBM Plex Sans", sans-serif;
-    font-size: 0.88rem; font-weight: 600; line-height: 1.35;
-  }
-  .titleblock .cell dd.rev { color: var(--new); }
+  .tier { background: var(--field-2); border-radius: 12px; padding: 14px 18px 20px; }
+  .tier > p { display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; font-weight: 600; margin-bottom: 14px; }
+  .tier > p code { font-weight: 400; background: none; padding: 0; color: var(--field-text-2); }
+  .grid { display: grid; grid-template-columns: .92fr 1.2fr 1.2fr; gap: 26px 18px; }
 
-  /* ---------- Section headers ---------- */
-  .sec-head { margin: 72px 0 14px; }
-  .sec-head .kicker {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.7rem; font-weight: 600;
-    letter-spacing: 0.16em; text-transform: uppercase;
-    color: var(--accent);
-    display: flex; align-items: center; gap: 12px;
-  }
-  .sec-head .kicker::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .sec-head h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; margin-top: 6px; }
-  .lede { color: var(--ink-soft); max-width: 68ch; margin-bottom: 22px; }
-  .lede strong { color: var(--ink); }
-  p.body-note { max-width: 68ch; color: var(--ink-soft); font-size: 0.95rem; margin-top: 14px; }
+  .node { position: relative; z-index: 2; background: var(--node); color: var(--node-text); border-radius: 8px; padding: 10px 13px 11px; min-width: 0; transition: box-shadow .3s var(--ease), background-color .3s var(--ease); }
+  .node b { display: block; font-weight: 600; font-size: .9375rem; line-height: 1.3; overflow-wrap: anywhere; }
+  .node span { display: block; font-size: .8125rem; line-height: 1.4; color: var(--node-text-2); margin-top: 3px; }
+  .node i { display: none; font-style: normal; font-size: .75rem; font-weight: 600; color: var(--hot); margin-top: 4px; }
+  .node.wide { grid-column: 2 / 4; }
+  .c1 { grid-column: 1; } .c2 { grid-column: 2; } .c3 { grid-column: 3; }
+  .r1 { grid-row: 1; } .r2 { grid-row: 2; } .r3 { grid-row: 3; } .r4 { grid-row: 4; }
+  .node.on { box-shadow: 0 0 0 3px var(--trace), 0 8px 20px rgba(0, 0, 0, .22); }
+  .node.halt { box-shadow: 0 0 0 3px var(--stop), 0 8px 20px rgba(0, 0, 0, .22); }
+  .board:not(.mvp) .planned { background: var(--field-2); border: 1.5px dashed var(--field-line); color: var(--field-text); }
+  .board:not(.mvp) .planned span { color: var(--field-text-2); }
+  .mvp .node[data-mark] i { display: block; }
 
-  code {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.84em;
-    background: var(--card-tint);
-    border: 1px solid var(--line);
-    padding: 0 5px; border-radius: 4px;
-  }
+  .side { position: sticky; top: 24px; }
+  .side h3 { font-size: 1.125rem; }
+  .requests { display: grid; gap: 4px; margin: 14px -12px 0; }
+  .requests button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 8px; }
+  .requests button:hover { background: var(--field-2); }
+  .requests button[aria-pressed="true"] { background: var(--trace); color: #2A2016; }
+  .requests small { font-size: .8125rem; font-weight: 400; color: var(--field-text-2); }
+  .requests [aria-pressed="true"] small { color: inherit; }
+  .steps { margin-top: 24px; }
+  .steps ol { list-style: none; counter-reset: s; display: grid; gap: 12px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 22px 1fr; font-size: .9375rem; line-height: 1.5; }
+  .steps li::before { content: counter(s); font-weight: 600; color: var(--trace); font-variant-numeric: tabular-nums; }
+  .steps .result { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--field-line); font-weight: 600; line-height: 1.5; }
+  .steps .result.bad { color: var(--stop); }
+  .map code { background: rgba(255, 255, 255, .1); }
+  .node code { background: none; padding: 0; }
 
-  /* ---------- Build sequence bar ---------- */
-  .seq {
-    border: 1.5px solid var(--line-strong);
-    background: var(--card); box-shadow: var(--shadow);
-    padding: 18px 20px 16px; margin-top: 26px;
-  }
-  .seq .seq-label {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.66rem; font-weight: 600;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--ink-soft); margin-bottom: 12px;
-    display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  }
-  .seq .track { display: grid; grid-template-columns: 1.2fr 5fr 10fr 3fr; gap: 4px; }
-  .seq .seg { min-width: 0; }
-  .seq .seg .bar { height: 12px; border-radius: 2px; }
-  .seq .seg.s0 .bar { background: var(--prio); }
-  .seq .seg.s1 .bar { background: var(--accent); }
-  .seq .seg.s2 .bar { background: color-mix(in srgb, var(--accent) 65%, var(--paper)); }
-  .seq .seg.s3 .bar { background: color-mix(in srgb, var(--accent) 40%, var(--paper)); }
-  .seq .seg figcaption {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.64rem; font-weight: 500; letter-spacing: 0.04em;
-    color: var(--ink-soft); margin-top: 7px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    font-variant-numeric: tabular-nums;
-  }
+  /* Changes */
+  .changes { padding: 80px 0 40px; }
+  .changes > .wrap > p { margin-top: 12px; max-width: 64ch; color: var(--text-2); }
+  .effort { display: grid; grid-template-columns: 1.3fr 5fr 10fr 3fr; gap: 6px; margin: 36px 0 16px; list-style: none; }
+  .effort li { font-size: .875rem; line-height: 1.4; color: var(--text-2); min-width: 0; }
+  .effort li::before { content: ""; display: block; height: 14px; border-radius: 4px; margin-bottom: 10px; border: 1.5px solid var(--accent); }
+  .effort .done::before { background: var(--accent); }
+  .effort .half::before { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
+  .effort b { display: block; color: var(--text); font-weight: 600; }
 
-  /* ---------- Drawing sheets ---------- */
-  .sheet {
-    position: relative;
-    border: 1.5px solid var(--line-strong);
-    background: var(--card);
-    box-shadow: var(--shadow);
-    padding: 34px 28px 20px;
-  }
-  .sheet::before {
-    content: ""; position: absolute; inset: 7px;
-    border: 1px solid var(--line);
-    pointer-events: none;
-  }
-  .sheet .diagram { overflow-x: auto; cursor: zoom-in; }
-  .sheet .diagram > svg { display: block; margin: 0 auto; }
-  .sheet .caption {
-    display: flex; justify-content: space-between; align-items: baseline;
-    gap: 16px; flex-wrap: wrap;
-    border-top: 1px solid var(--line);
-    margin-top: 20px; padding: 12px 4px 0;
-  }
-  .sheet .caption .fig {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.68rem; font-weight: 600;
-    letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  .sheet .caption button.enlarge {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.66rem; font-weight: 600; letter-spacing: 0.1em;
-    text-transform: uppercase; color: var(--accent);
-    background: none; border: 1px solid var(--line-strong);
-    border-radius: 3px; padding: 4px 12px; cursor: pointer;
-    transition: background 120ms;
-  }
-  .sheet .caption button.enlarge:hover { background: var(--card-tint); }
+  .change { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px 56px; padding: 44px 0; border-top: 1px solid var(--border-strong); }
+  .change:first-of-type { margin-top: 40px; }
+  .change h3 { font-size: 1.375rem; }
+  .meta { margin-top: 10px; font-size: .9375rem; color: var(--text-2); }
+  .meta strong { display: block; font-weight: 600; color: var(--hot); }
+  .is-done .meta strong { color: var(--accent); }
+  .change .text > p { max-width: 66ch; }
+  .change .text > p + p { margin-top: 12px; }
+  .why { color: var(--text-2); }
+  .why b { color: var(--text); font-weight: 600; }
+  .files { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 32px; margin-top: 24px; background: var(--surface); border-radius: 12px; padding: 20px 24px 22px; }
+  .files dt { font-weight: 600; font-size: .9375rem; margin-bottom: 4px; }
+  .files dd { font-size: .9375rem; line-height: 1.55; color: var(--text-2); }
 
-  .legend {
-    display: flex; gap: 22px; flex-wrap: wrap;
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.7rem; letter-spacing: 0.04em;
-    color: var(--ink-soft);
-    margin: 0 2px 14px;
-  }
-  .legend .chip {
-    display: inline-block; width: 13px; height: 13px;
-    border-radius: 3px; margin-right: 7px; vertical-align: -2px;
-    border: 1.5px solid;
-  }
-  .chip.c-exist { background: var(--card-tint); border-color: var(--line-strong); }
-  .chip.c-new   { background: var(--new-bg);   border-color: var(--new-line); }
-  .chip.c-mod   { background: var(--mod-bg);   border-color: var(--mod-line); }
-  .chip.c-prio  { background: var(--prio-bg);  border-color: var(--prio-line); }
+  footer { padding: 32px 0 72px; }
+  footer p { border-top: 1px solid var(--border-strong); padding-top: 24px; max-width: none; color: var(--text-2); font-size: .9375rem; }
 
-  /* ---------- Change orders ---------- */
-  .orders { display: grid; gap: 18px; margin-top: 24px; }
-  .order {
-    border: 1.5px solid var(--line-strong);
-    background: var(--card); box-shadow: var(--shadow);
-    display: grid; grid-template-columns: 92px 1fr;
-    transition: translate 140ms ease, box-shadow 140ms ease;
+  @media (max-width: 1000px) {
+    .map-body { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+    .side { position: static; order: -1; }
+    .requests { grid-template-columns: 1fr 1fr; margin-inline: 0; }
+    .requests button { background: var(--field-2); }
   }
-  .order:hover { translate: 0 -2px; }
-  .order .co {
-    border-right: 1px solid var(--line);
-    background: var(--card-tint);
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 10px;
-    padding: 18px 8px;
+  @media (max-width: 720px) {
+    .wrap { width: calc(100% - 32px); }
+    header { padding: 48px 0 40px; }
+    .tier { padding: 12px 10px 14px; }
+    .tier > p { position: relative; z-index: 2; background: var(--field-2); }
+    .grid { grid-template-columns: 1fr 1fr; gap: 22px 10px; }
+    .node { padding: 9px 10px; }
+    .node b { font-size: .8125rem; }
+    .node span { font-size: .75rem; }
+    .c2 { grid-column: 1; } .c3 { grid-column: 2; } .node.wide { grid-column: 1 / 3; }
+    /* Side pieces drop below their tier, and the step list carries the order */
+    .c1 { grid-column: auto; grid-row: 5; }
+    .wire.aside { display: none; }
+    .change { grid-template-columns: 1fr; padding: 36px 0; }
+    .files { grid-template-columns: 1fr; padding: 18px; }
+    .effort { grid-template-columns: 1fr 1fr; gap: 18px 12px; }
   }
-  .order .co .num {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.95rem; font-weight: 600; letter-spacing: 0.04em;
-    color: var(--accent);
-    writing-mode: vertical-rl; transform: rotate(180deg);
-  }
-  .order .body { padding: 20px 24px 22px; min-width: 0; }
-  .order .head {
-    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    margin-bottom: 8px;
-  }
-  .order h3 { font-size: 1.06rem; font-weight: 700; letter-spacing: -0.01em; }
-  .stamp {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.6rem; font-weight: 600;
-    letter-spacing: 0.14em; text-transform: uppercase;
-    border: 1.5px solid; border-radius: 3px;
-    padding: 2px 9px; rotate: -2deg;
-  }
-  .stamp.proposed { color: var(--new); border-color: var(--new-line); background: var(--new-bg); }
-  .stamp.priority { color: var(--prio); border-color: var(--prio-line); background: var(--prio-bg); }
-  .effort {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.66rem; font-weight: 500; letter-spacing: 0.06em;
-    color: var(--ink-soft); margin-left: auto;
-    font-variant-numeric: tabular-nums;
-  }
-  .order p { color: var(--ink-soft); font-size: 0.94rem; max-width: 70ch; }
-  .order p + p { margin-top: 8px; }
-  .order .why {
-    margin-top: 12px; padding: 10px 14px;
-    border-left: 3px solid var(--accent);
-    background: var(--card-tint);
-    font-size: 0.9rem; color: var(--ink);
-  }
-  .order .why b {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.62rem; font-weight: 600;
-    letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--accent); display: block; margin-bottom: 2px;
-  }
-
-  /* ---------- Implementation map ---------- */
-  .table-scroll { overflow-x: auto; border: 1.5px solid var(--line-strong); background: var(--card); box-shadow: var(--shadow); }
-  table.map { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 720px; }
-  table.map th, table.map td {
-    text-align: left; padding: 12px 16px;
-    border-bottom: 1px solid var(--line);
-    vertical-align: top;
-  }
-  table.map th {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.64rem; font-weight: 600;
-    letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--ink-soft); background: var(--card-tint);
-  }
-  table.map td:first-child {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.78rem; font-weight: 600; color: var(--accent);
-    white-space: nowrap;
-  }
-  table.map tr:last-child td { border-bottom: none; }
-  table.map td { color: var(--ink-soft); }
-  table.map td strong { color: var(--ink); font-family: "IBM Plex Sans", sans-serif; font-size: 0.85rem; }
-
-  /* ---------- Zoom dialog ---------- */
-  dialog.zoom {
-    width: min(96vw, 1400px); max-height: 92vh;
-    border: 1.5px solid var(--line-strong);
-    background: var(--card); color: var(--ink);
-    padding: 0; box-shadow: var(--shadow);
-  }
-  dialog.zoom::backdrop { background: color-mix(in srgb, var(--paper) 55%, black 30%); backdrop-filter: blur(3px); }
-  dialog.zoom .zoom-head {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 16px; border-bottom: 1px solid var(--line);
-  }
-  dialog.zoom .zoom-head span {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.68rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--ink-soft);
-  }
-  dialog.zoom .zoom-head button {
-    font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; font-weight: 600;
-    color: var(--ink); background: var(--card-tint);
-    border: 1px solid var(--line-strong); border-radius: 3px;
-    padding: 4px 12px; cursor: pointer;
-  }
-  dialog.zoom .zoom-body { padding: 20px; overflow: auto; max-height: calc(92vh - 50px); }
-  dialog.zoom .zoom-body svg { width: 100%; height: auto; }
-
-  footer {
-    margin-top: 88px; padding-top: 18px;
-    border-top: 1px solid var(--line);
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.68rem; letter-spacing: 0.05em;
-    color: var(--ink-soft);
-    display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  }
-
-  .loading-note {
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 0.75rem; color: var(--ink-soft);
-    padding: 48px 0; text-align: center;
-  }
-
-  @media (max-width: 640px) {
-    .order { grid-template-columns: 1fr; }
-    .order .co { flex-direction: row; border-right: none; border-bottom: 1px solid var(--line); padding: 10px 16px; }
-    .order .co .num { writing-mode: horizontal-tb; transform: none; }
-    .seq .track { grid-template-columns: 1fr; gap: 10px; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { transition: none !important; }
-  }
-  @media print {
-    nav { display: none; }
-    body { background: #fff; }
-    .sheet, .order, .titleblock, .seq, .table-scroll { box-shadow: none; }
-  }
+  @media (max-width: 440px) { .requests { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  @media print { .views, .requests { display: none; } .map { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
 </style>
 </head>
 <body>
 
-<nav>
-  <div class="inner">
-    <span class="doc-id">EMP&#8209;ARCH&#8209;001&ensp;REV&nbsp;B</span>
-    <a class="navlink" href="#scope">Scope</a>
-    <a class="navlink" href="#sheet-a">Sheet A</a>
-    <a class="navlink" href="#orders">Change Orders</a>
-    <a class="navlink" href="#sheet-b">Sheet B</a>
-    <a class="navlink" href="#map">Impl. Map</a>
+<header class="wrap">
+  <h1>Employee Manager architecture and MVP roadmap</h1>
+  <p class="intro">An Angular app talks to a Spring Boot API, which keeps its records in MySQL. This page shows the route a request takes through all three, and the work left to finish the MVP.</p>
+  <dl class="stack">
+    <div><dt>Frontend</dt><dd>Angular 19</dd></div>
+    <div><dt>Backend</dt><dd>Spring Boot 3.3, Java 17</dd></div>
+    <div><dt>Database</dt><dd>MySQL 8, Spring Data JPA</dd></div>
+    <div><dt>Sign-in</dt><dd>JWT, no server sessions</dd></div>
+  </dl>
+</header>
+
+<main>
+<section class="map" aria-labelledby="map-title">
+  <div class="wrap">
+    <div class="map-head">
+      <div>
+        <h2 id="map-title">Follow a request</h2>
+        <p>Pick a request to see every piece it passes through. Switch views to see what the MVP adds.</p>
+      </div>
+      <div class="views" role="group" aria-label="Version shown">
+        <button type="button" data-view="today" aria-pressed="true">Today</button>
+        <button type="button" data-view="mvp" aria-pressed="false">With the MVP</button>
+      </div>
+    </div>
+
+    <div class="map-body">
+      <div class="board" id="board">
+        <svg aria-hidden="true" id="wires"></svg>
+
+        <div class="tier">
+          <p>Browser: Angular app <code>localhost:4200</code></p>
+          <div class="grid">
+            <div class="node c1 r1" id="toast"><b>ToastService</b><span>Shows success and error messages</span></div>
+            <div class="node c2 r1" id="home" data-mark><b>Employee list</b><span data-mvp="Adds page controls and an export button">Table, search, add, edit and delete</span><i>Changed</i></div>
+            <div class="node c3 r1" id="login"><b>Login and register</b><span>The guard sends signed-out visitors here</span></div>
+            <div class="node c2 r2" id="esvc" data-mark><b>EmployeeService</b><span data-mvp="Sends page, size and search term">Calls the employee endpoints</span><i>Changed</i></div>
+            <div class="node c3 r2" id="asvc"><b>AuthService</b><span>Keeps the token in local storage</span></div>
+            <div class="node wide r3" id="int"><b>AuthInterceptor</b><span>Adds the token to requests. Signs you out on a 401 or 403</span></div>
+          </div>
+        </div>
+
+        <div class="tier">
+          <p>API: Spring Boot <code>localhost:8181</code></p>
+          <div class="grid">
+            <div class="node wide r1" id="sec"><b>Security filter chain</b><span>Checks the token. Only <code>/api/v1/auth/**</code> is open without one</span></div>
+            <div class="node c1 r2 planned" id="handler" data-mark><b>GlobalException<wbr>Handler</b><span data-mvp="Turns errors into clear JSON">Planned in CO-01</span><i>New</i></div>
+            <div class="node c2 r2" id="ec" data-mark><b>EmployeeController</b><span data-mvp="Adds paging, search and export"><code>/employee/**</code></span><i>Changed</i></div>
+            <div class="node c3 r2" id="ac"><b>Authentication<wbr>Controller</b><span><code>/api/v1/auth/**</code></span></div>
+            <div class="node c1 r3 planned" id="csv" data-mark><b>CsvExportService</b><span data-mvp="Writes employees as CSV">Planned in CO-03</span><i>New</i></div>
+            <div class="node c2 r3" id="es" data-mark><b>EmployeeService</b><span data-mvp="Finds one page of matches">Employee rules</span><i>Changed</i></div>
+            <div class="node c3 r3" id="as"><b>Authentication<wbr>Service</b><span>Uses JwtService to sign tokens</span></div>
+            <div class="node c2 r4" id="er" data-mark><b>EmployeeRepository</b><span data-mvp="Adds a search query">Spring Data JPA</span><i>Changed</i></div>
+            <div class="node c3 r4" id="ar"><b>AuthRepository</b><span>Spring Data JPA</span></div>
+          </div>
+        </div>
+
+        <div class="tier">
+          <p>Database: MySQL <code>employeemanager</code></p>
+          <div class="grid">
+            <div class="node c2 r1" id="temp"><b>employee</b><span>The people in the directory</span></div>
+            <div class="node c3 r1" id="tauth"><b>auth_user</b><span>The people who can sign in</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="side">
+        <h3>Choose a request</h3>
+        <div class="requests" role="group" aria-label="Request to follow">
+          <button type="button" data-req="list" aria-pressed="true">List employees</button>
+          <button type="button" data-req="login" aria-pressed="false">Log in</button>
+          <button type="button" data-req="expired" aria-pressed="false">Expired token</button>
+          <button type="button" data-req="error" aria-pressed="false">A save that fails</button>
+          <button type="button" data-req="export" aria-pressed="false">Export to CSV <small>MVP only</small></button>
+        </div>
+        <div class="steps" id="steps" aria-live="polite"></div>
+      </div>
+    </div>
   </div>
-</nav>
+</section>
 
-<div class="wrap">
+<section class="changes" aria-labelledby="changes-title">
+  <div class="wrap">
+    <h2 id="changes-title">Four changes to reach the MVP</h2>
+    <p>They are in build order. Security comes first because every later feature relies on it. Error handling comes next because paging and export reuse it. None of them needs a schema change or a new framework.</p>
 
-  <header class="doc">
-    <span class="eyebrow">Engineering Design Document · EMP-ARCH-001</span>
-    <h1>Employee Manager — System Architecture &amp; MVP Roadmap</h1>
-    <dl class="titleblock">
-      <div class="cell"><dt>Project</dt><dd>Employee Manager</dd></div>
-      <div class="cell"><dt>Frontend</dt><dd>Angular SPA · Lucide</dd></div>
-      <div class="cell"><dt>Backend</dt><dd>Spring Boot 3 · Security 6</dd></div>
-      <div class="cell"><dt>Persistence</dt><dd>MySQL 8 · JPA / Hibernate</dd></div>
-      <div class="cell"><dt>Auth</dt><dd>JWT · stateless sessions</dd></div>
-      <div class="cell"><dt>Revision</dt><dd class="rev">B — proposed extension</dd></div>
-    </dl>
-  </header>
+    <ol class="effort" aria-label="Original estimates, about two days in total">
+      <li class="done"><b>CO-00</b>15 min</li>
+      <li class="half"><b>CO-01</b>Half a day</li>
+      <li><b>CO-02</b>One day</li>
+      <li><b>CO-03</b>2 to 3 hours</li>
+    </ol>
+    <p>Bar widths show the original estimates, about two days in total. Filled means done.</p>
 
-  <!-- ============ SCOPE ============ -->
-  <section id="scope">
-    <div class="sec-head">
-      <span class="kicker">§ 1 · Scope of Work</span>
-      <h2>Four scoped changes, two developer days</h2>
-    </div>
-    <p class="lede">
-      The system is a working full-stack platform: an Angular SPA with modal-driven CRUD and
-      client-side search, a Spring Boot REST API secured by a JWT filter chain, and a MySQL
-      store behind Spring Data JPA. This revision proposes <strong>one hardening fix and three
-      product features</strong> — chosen for maximum reviewer impact per hour, and deliberately
-      scoped to leave the rest of the codebase untouched.
-    </p>
-    <div class="seq">
-      <div class="seq-label">
-        <span>Build sequence — proportional effort</span>
-        <span>total ≈ 2 dev days</span>
+    <article class="change is-done">
+      <div>
+        <h3>Require login for employee data</h3>
+        <p class="meta"><strong>Done</strong>CO-00, estimated at 15 minutes</p>
       </div>
-      <div class="track">
-        <figure class="seg s0"><div class="bar"></div><figcaption>CO-00 · 15 min</figcaption></figure>
-        <figure class="seg s1"><div class="bar"></div><figcaption>CO-01 · 0.5 day</figcaption></figure>
-        <figure class="seg s2"><div class="bar"></div><figcaption>CO-02 · 1 day</figcaption></figure>
-        <figure class="seg s3"><div class="bar"></div><figcaption>CO-03 · 2–3 hrs</figcaption></figure>
+      <div class="text">
+        <p>Every <code>/employee/**</code> endpoint now needs a valid token. Missing, expired and forged tokens get a clean 403, and the signing key comes from the environment instead of the code.</p>
+        <p class="why"><b>Why it matters:</b> the security config is one of the first files a reviewer opens. Before this, the login protected nothing.</p>
+        <dl class="files">
+          <div><dt>Backend</dt><dd><code>SecurityConfiguration</code>, <code>JwtAuthenticationFilter</code> and <code>JwtService</code>, with tests in <code>EmployeeControllerSecurityTest</code></dd></div>
+          <div><dt>Frontend</dt><dd>No change. <code>AuthInterceptor</code> already sent the token.</dd></div>
+        </dl>
       </div>
-    </div>
-  </section>
+    </article>
 
-  <!-- ============ SHEET A ============ -->
-  <section id="sheet-a">
-    <div class="sec-head">
-      <span class="kicker">§ 2 · Sheet A — Current State</span>
-      <h2>As built</h2>
-    </div>
-    <p class="lede">
-      Every request from the SPA passes through the <code>AuthInterceptor</code>, which attaches
-      the JWT Bearer token and force-logs-out on 401/403. On the server, the
-      <code>JwtAuthenticationFilter</code> validates tokens before requests reach the controllers —
-      but note the amber node: <code>/employee/**</code> is currently <code>permitAll</code>,
-      so the token is never actually required for the data it should protect.
-    </p>
-    <div class="legend">
-      <span><span class="chip c-exist"></span>existing</span>
-      <span><span class="chip c-mod"></span>defect — see CO-00</span>
-    </div>
-    <div class="sheet">
-      <div class="diagram" id="diagram-a" data-fig="Fig. A — Request flow, as built">
-        <div class="loading-note">Rendering Fig. A… (requires internet connection for Mermaid.js)</div>
+    <article class="change">
+      <div>
+        <h3>Give errors a clear shape</h3>
+        <p class="meta"><strong>Frontend done, backend next</strong>CO-01, estimated at half a day</p>
       </div>
-      <div class="caption">
-        <span class="fig">Fig. A — Request flow · as built · verified against source</span>
-        <button class="enlarge" data-target="diagram-a">Enlarge ⤢</button>
+      <div class="text">
+        <p>Add one <code>@RestControllerAdvice</code> that returns <code>ApiError { timestamp, status, message, path }</code>. An unknown employee becomes a 404 and anything unexpected becomes a 500.</p>
+        <p>Today any unhandled error reaches the browser as a 403, so the app signs the user out. The toast messages that will show these errors are already built.</p>
+        <p class="why"><b>Why it matters:</b> both sides agree on what an error looks like, and one failed save no longer ends someone's session.</p>
+        <dl class="files">
+          <div><dt>Backend</dt><dd>New <code>GlobalExceptionHandler</code> and <code>ApiError</code>. Maps <code>EmployeeNotFoundException</code> to 404.</dd></div>
+          <div><dt>Frontend</dt><dd>Done. <code>ToastService</code> replaced every <code>alert()</code> and already reads the error's <code>message</code>.</dd></div>
+        </dl>
       </div>
-    </div>
-  </section>
+    </article>
 
-  <!-- ============ CHANGE ORDERS ============ -->
-  <section id="orders">
-    <div class="sec-head">
-      <span class="kicker">§ 3 · Change Orders</span>
-      <h2>Proposed changes, in build order</h2>
-    </div>
-    <p class="lede">
-      Numbered in dependency order: the security fix ships first because every later feature
-      inherits it; error handling ships second because pagination and export reuse its
-      error contract.
-    </p>
-
-    <div class="orders">
-
-      <article class="order">
-        <div class="co"><span class="num">CO-00</span></div>
-        <div class="body">
-          <div class="head">
-            <h3>Enforce authentication on the employee API</h3>
-            <span class="stamp priority">Priority</span>
-            <span class="effort">EFFORT · 15 MIN</span>
-          </div>
-          <p>
-            <code>SecurityConfiguration</code> currently declares
-            <code>/employee/** → permitAll()</code>, which leaves the entire JWT stack —
-            filter, token service, interceptor — decorative. Change the matcher to
-            <code>authenticated()</code>. No frontend work: the interceptor already attaches
-            the token to every employee request.
-          </p>
-          <div class="why"><b>Reviewer signal</b>
-            The first file a technical reviewer opens is the security config. This one line is
-            the difference between “implemented JWT auth” and “pasted JWT boilerplate.”
-          </div>
-        </div>
-      </article>
-
-      <article class="order">
-        <div class="co"><span class="num">CO-01</span></div>
-        <div class="body">
-          <div class="head">
-            <h3>Global error contract + toast notifications</h3>
-            <span class="stamp proposed">Proposed</span>
-            <span class="effort">EFFORT · 0.5 DAY</span>
-          </div>
-          <p>
-            Backend: one <code>@RestControllerAdvice</code> returning a structured
-            <code>ApiError&nbsp;{ timestamp, status, message, path }</code>, mapping
-            <code>EmployeeNotFoundException → 404</code> and everything else to a clean 500.
-            Frontend: an injectable <code>ToastService</code> plus one toast component,
-            replacing all six <code>alert()</code> calls in the home component.
-          </p>
-          <div class="why"><b>Reviewer signal</b>
-            Demonstrates a designed error contract between tiers — a production concern, not a
-            tutorial one. Browser <code>alert()</code> is the loudest “tutorial project” tell
-            there is; this removes every instance.
-          </div>
-        </div>
-      </article>
-
-      <article class="order">
-        <div class="co"><span class="num">CO-02</span></div>
-        <div class="body">
-          <div class="head">
-            <h3>Server-side pagination + search</h3>
-            <span class="stamp proposed">Proposed</span>
-            <span class="effort">EFFORT · 1 DAY</span>
-          </div>
-          <p>
-            Replace <code>GET /employee/all</code> with
-            <code>GET /employee?page=0&amp;size=8&amp;q=term</code> returning
-            <code>Page&lt;Employee&gt;</code>. Spring Data makes this nearly free —
-            <code>JpaRepository</code> already pages; one derived query
-            (<code>findByNameContainingIgnoreCase…</code>) covers search. The Angular service
-            passes the params; the existing search box wires to the server; simple prev/next
-            controls complete it.
-          </p>
-          <p>
-            Also retires a live bug: the current client-side search silently refetches the full
-            list whenever a query has no matches.
-          </p>
-          <div class="why"><b>Reviewer signal</b>
-            “Does this scale past 50 rows?” is a classic interview probe. Server-side paging is
-            the canonical proof of thinking beyond the demo dataset — and a ready-made talking
-            point on <code>Pageable</code> and derived queries.
-          </div>
-        </div>
-      </article>
-
-      <article class="order">
-        <div class="co"><span class="num">CO-03</span></div>
-        <div class="body">
-          <div class="head">
-            <h3>CSV export</h3>
-            <span class="stamp proposed">Proposed</span>
-            <span class="effort">EFFORT · 2–3 HRS</span>
-          </div>
-          <p>
-            One endpoint — <code>GET /employee/export</code> — streaming <code>text/csv</code>
-            with a <code>Content-Disposition: attachment</code> header; a plain
-            <code>PrintWriter</code> suffices, no library. One “Export CSV” button on the
-            frontend downloads the blob; the interceptor attaches the JWT automatically.
-          </p>
-          <div class="why"><b>Reviewer signal</b>
-            A business feature rather than a CRUD verb — it reads as product thinking. Also the
-            best live-demo moment of the three: click, file lands, done.
-          </div>
-        </div>
-      </article>
-
-    </div>
-  </section>
-
-  <!-- ============ SHEET B ============ -->
-  <section id="sheet-b">
-    <div class="sec-head">
-      <span class="kicker">§ 4 · Sheet B — Extended State</span>
-      <h2>With change orders applied</h2>
-    </div>
-    <p class="lede">
-      The four changes slot into the existing request path without moving any structural walls:
-      the exception advice wraps the controllers it already fronts, pagination rides the
-      repository layer that already exists, and the CSV service is a leaf node. Green components
-      are new; amber components are modified in place.
-    </p>
-    <div class="legend">
-      <span><span class="chip c-exist"></span>existing · unchanged</span>
-      <span><span class="chip c-new"></span>new component</span>
-      <span><span class="chip c-mod"></span>modified in place</span>
-    </div>
-    <div class="sheet">
-      <div class="diagram" id="diagram-b" data-fig="Fig. B — Request flow, extended state">
-        <div class="loading-note">Rendering Fig. B… (requires internet connection for Mermaid.js)</div>
+    <article class="change">
+      <div>
+        <h3>Page and search on the server</h3>
+        <p class="meta"><strong>To do</strong>CO-02, estimated at one day</p>
       </div>
-      <div class="caption">
-        <span class="fig">Fig. B — Request flow · proposed · CO-00 → CO-03 applied</span>
-        <button class="enlarge" data-target="diagram-b">Enlarge ⤢</button>
+      <div class="text">
+        <p>Replace <code>GET /employee/all</code> with <code>GET /employee?page=0&amp;size=8&amp;q=term</code>, returning a <code>Page&lt;Employee&gt;</code>. Spring Data already supports paging, so search needs one derived query.</p>
+        <p class="why"><b>Why it matters:</b> today the browser downloads every employee and filters them itself. That works for 50 people, not for 50,000, and “does it scale?” is a classic interview question.</p>
+        <dl class="files">
+          <div><dt>Backend</dt><dd><code>EmployeeController</code> and <code>EmployeeService</code> accept a <code>Pageable</code> and a search term. <code>EmployeeRepository</code> gets the query.</dd></div>
+          <div><dt>Frontend</dt><dd><code>employee.service.ts</code> sends page, size and term. The search box calls the server, and the list gets previous and next buttons.</dd></div>
+        </dl>
       </div>
-    </div>
-  </section>
+    </article>
 
-  <!-- ============ IMPLEMENTATION MAP ============ -->
-  <section id="map">
-    <div class="sec-head">
-      <span class="kicker">§ 5 · Implementation Map</span>
-      <h2>Exactly which files each change touches</h2>
-    </div>
-    <p class="lede">
-      Scoped deliberately small to protect the timeline — no schema migrations, no new modules,
-      no framework upgrades.
-    </p>
-    <div class="table-scroll">
-      <table class="map">
-        <thead>
-          <tr><th>Order</th><th>Backend</th><th>Frontend</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>CO-00</td>
-            <td><strong>SecurityConfiguration.java</strong> — change <code>/employee/**</code> from <code>permitAll()</code> to <code>authenticated()</code></td>
-            <td>None — <code>AuthInterceptor</code> already attaches the token</td>
-          </tr>
-          <tr>
-            <td>CO-01</td>
-            <td><strong>GlobalExceptionHandler.java</strong> (new) — <code>@RestControllerAdvice</code> + <code>ApiError</code> record; maps <code>EmployeeNotFoundException</code> → 404</td>
-            <td><strong>toast.service.ts</strong> + <strong>toast.component</strong> (new); replace six <code>alert()</code> calls in <code>home-component.component.ts</code></td>
-          </tr>
-          <tr>
-            <td>CO-02</td>
-            <td><strong>EmployeeController / EmployeeService</strong> — accept <code>Pageable</code> + <code>q</code>, return <code>Page&lt;Employee&gt;</code>; one derived query in <strong>EmployeeRepository</strong></td>
-            <td><strong>employee.service.ts</strong> — <code>getEmployees(page, size, q)</code>; wire search box to server; prev/next controls in home component</td>
-          </tr>
-          <tr>
-            <td>CO-03</td>
-            <td><strong>CsvExportService.java</strong> (new) + <code>GET /employee/export</code> endpoint with <code>Content-Disposition: attachment</code></td>
-            <td>One “Export CSV” button; blob download through existing <code>HttpClient</code></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer>
-    <span>EMP-ARCH-001 · REV B · 2026-07-15</span>
-    <span>Set in IBM Plex · Diagrams: Mermaid.js v11 (CDN — internet required)</span>
-  </footer>
-</div>
-
-<dialog class="zoom" id="zoomDialog">
-  <div class="zoom-head">
-    <span id="zoomTitle">Figure</span>
-    <button id="zoomClose" type="button">Close ✕</button>
+    <article class="change">
+      <div>
+        <h3>Export employees to CSV</h3>
+        <p class="meta"><strong>To do</strong>CO-03, estimated at 2 to 3 hours</p>
+      </div>
+      <div class="text">
+        <p>Add <code>GET /employee/export</code>, which streams <code>text/csv</code> as a file download. A plain <code>PrintWriter</code> is enough, so there is no new library.</p>
+        <p class="why"><b>Why it matters:</b> it is something a business would actually ask for, and it demos well: click the button and the file arrives.</p>
+        <dl class="files">
+          <div><dt>Backend</dt><dd>New <code>CsvExportService</code>, and one endpoint with a <code>Content-Disposition: attachment</code> header.</dd></div>
+          <div><dt>Frontend</dt><dd>One export button that downloads the file through <code>HttpClient</code>, so the token is added as usual.</dd></div>
+        </dl>
+      </div>
+    </article>
   </div>
-  <div class="zoom-body" id="zoomBody"></div>
-</dialog>
+</section>
+</main>
 
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+<footer class="wrap">
+  <p>Checked against the code on 31 December 2026. For what comes after the MVP, read the <a href="expansion-plan.md">expansion plan</a>. For setup, read the <a href="../README.md">README</a>.</p>
+</footer>
 
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const board = $('board'), svg = $('wires'), steps = $('steps');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const P = dark ? {
-    nodeBg: "#16294A",   nodeLine: "#3E608D", nodeText: "#DBE7F6",
-    newBg:  "#14382A",   newLine:  "#2E9E6B", newText:  "#B9EBD1",
-    modBg:  "#3A2E14",   modLine:  "#C98A1B", modText:  "#F5DFAE",
-    storeBg:"#2A2046",   storeLine:"#8B6BD9", storeText:"#E3D7FA",
-    line:   "#5E7BA6",   clusterBg:"#0E1F38", clusterLine:"#29456B",
-    edgeLabelBg: "#10223B", text: "#DBE7F6"
-  } : {
-    nodeBg: "#EEF3FA",   nodeLine: "#8FA5C4", nodeText: "#16233B",
-    newBg:  "#E2F3EA",   newLine:  "#2E9E6B", newText:  "#0B4A2F",
-    modBg:  "#FBEFD9",   modLine:  "#C98A1B", modText:  "#6B3D00",
-    storeBg:"#F0E9FC",   storeLine:"#8B6BD9", storeText:"#3B1E77",
-    line:   "#51617D",   clusterBg:"#F9FBFE", clusterLine:"#C6D2E4",
-    edgeLabelBg: "#FFFFFF", text: "#16233B"
+  // [from, to, only in the MVP]
+  const WIRES = [
+    ['home', 'toast'], ['home', 'esvc'], ['login', 'asvc'], ['esvc', 'int'], ['asvc', 'int'], ['int', 'sec'],
+    ['sec', 'ec'], ['sec', 'ac'], ['ec', 'es'], ['ac', 'as'], ['es', 'er'], ['as', 'ar'], ['er', 'temp'], ['ar', 'tauth'],
+    ['ec', 'handler', true], ['handler', 'toast', true], ['ec', 'csv', true], ['csv', 'er', true]
+  ];
+
+  const signedIn = 'The security chain checks the token and loads the account it belongs to.';
+  const REQUESTS = {
+    list: {
+      today: { path: 'home esvc int sec ec es er temp', steps: [
+        'The list asks for <code>GET /employee/all</code>.', 'The interceptor adds the token.', signedIn,
+        'The controller, service and repository read every row.'],
+        result: '200: all employees arrive at once, and the browser does the searching.' },
+      mvp: { path: 'home esvc int sec ec es er temp', steps: [
+        'The list asks for <code>GET /employee?page=0&amp;size=8&amp;q=term</code>.', 'The interceptor adds the token.', signedIn,
+        'The repository finds one page of matches.'],
+        result: '200: eight employees and the total count.' }
+    },
+    login: { both: { path: 'login asvc int sec ac as ar tauth', steps: [
+        'The form sends the email and password to <code>POST /api/v1/auth/authenticate</code>.',
+        'The security chain lets it through, because sign-in is open.',
+        'The password is checked against its BCrypt hash in <code>auth_user</code>.', 'JwtService signs a token that lasts 24 hours.'],
+        result: '200: AuthService stores the token and the employee list opens.' } },
+    expired: { both: { path: 'home esvc int sec', bad: true, steps: [
+        'The list asks for data with a token older than 24 hours.', 'The security chain rejects it before any controller runs.',
+        'The interceptor sees the 403 and clears the token.'],
+        result: '403: the user is back at the login page. No data was read.' } },
+    error: {
+      today: { path: 'home esvc int sec ec es', bad: true, steps: [
+        'The user saves a change, and the token is fine.', 'Something fails in the service or database.',
+        'Nothing handles the error, so Spring forwards it to <code>/error</code>, which also needs a login.'],
+        result: '403: the real problem is hidden and the user is signed out.' },
+      mvp: { path: 'home esvc int sec ec es', extra: [['ec', 'handler'], ['handler', 'toast']], steps: [
+        'The user saves a change, and the token is fine.', 'Something fails in the service or database.',
+        'GlobalExceptionHandler turns it into an <code>ApiError</code> with the right status.'],
+        result: '404 or 500: a toast explains the problem and the user stays signed in.' }
+    },
+    export: { mvp: { path: 'home esvc int sec ec csv er temp', steps: [
+        'The button asks for <code>GET /employee/export</code>.', 'The interceptor adds the token.', signedIn,
+        'CsvExportService writes the employees out as CSV.'],
+        result: '200: the browser downloads the file.' } }
   };
 
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: "base",
-    securityLevel: "loose",
-    themeVariables: {
-      fontFamily: "'IBM Plex Sans', system-ui, sans-serif",
-      fontSize: "13.5px",
-      primaryColor: P.nodeBg,
-      primaryTextColor: P.nodeText,
-      primaryBorderColor: P.nodeLine,
-      lineColor: P.line,
-      textColor: P.text,
-      clusterBkg: P.clusterBg,
-      clusterBorder: P.clusterLine,
-      titleColor: P.text,
-      edgeLabelBackground: P.edgeLabelBg
-    },
-    flowchart: { curve: "linear", htmlLabels: true, padding: 10 }
-  });
+  let view = 'today', req = 'list';
+  document.querySelectorAll('[data-mvp]').forEach(s => { s.dataset.today = s.innerHTML; });
 
-  const classDefs = `
-    classDef existing fill:${P.nodeBg},stroke:${P.nodeLine},stroke-width:1.2px,color:${P.nodeText}
-    classDef newc fill:${P.newBg},stroke:${P.newLine},stroke-width:1.6px,color:${P.newText}
-    classDef modc fill:${P.modBg},stroke:${P.modLine},stroke-width:1.6px,color:${P.modText}
-    classDef store fill:${P.storeBg},stroke:${P.storeLine},stroke-width:1.2px,color:${P.storeText}
-  `;
-
-  const diagramA = `flowchart LR
-    ${classDefs}
-    subgraph FE ["ANGULAR SPA · localhost:4200"]
-      direction TB
-      CMP["Components<br/>Home · Login · Register · MainLayout<br/>CRUD modals + client-side search"]:::existing
-      GUARD["AuthGuard"]:::existing
-      ESVC["EmployeeService"]:::existing
-      ASVC["AuthService<br/>token storage"]:::existing
-      INT["AuthInterceptor<br/>attaches Bearer JWT · 401/403 → logout"]:::existing
-      GUARD -. "protects routes" .- CMP
-      CMP --> ESVC
-      CMP --> ASVC
-      ESVC --> INT
-      ASVC --> INT
-    end
-    subgraph BE ["SPRING BOOT API · localhost:8181"]
-      direction TB
-      SEC["SecurityFilterChain + JwtAuthenticationFilter<br/>⚠ /employee/** currently permitAll"]:::modc
-      EC["EmployeeController<br/>/employee/all · find · add · update · delete"]:::existing
-      AC["AuthenticationController<br/>/api/v1/auth/register · login"]:::existing
-      ES["EmployeeService"]:::existing
-      AS["AuthenticationService + JwtService"]:::existing
-      ER["EmployeeRepository<br/>Spring Data JPA"]:::existing
-      AR["AuthRepository<br/>Spring Data JPA"]:::existing
-      SEC --> EC
-      SEC --> AC
-      EC --> ES
-      ES --> ER
-      AC --> AS
-      AS --> AR
-    end
-    DB[("MySQL · employeemanager<br/>employee · users")]:::store
-    INT == "HTTP · JSON" ==> SEC
-    ER --> DB
-    AR --> DB
-  `;
-
-  const diagramB = `flowchart LR
-    ${classDefs}
-    subgraph FE ["ANGULAR SPA · localhost:4200"]
-      direction TB
-      CMP["Home Component<br/>+ pagination controls<br/>+ Export CSV button"]:::modc
-      TOAST["ToastService + Toast Component<br/>replaces all alert() calls"]:::newc
-      ESVC["EmployeeService<br/>getEmployees(page, size, q) · exportCsv()"]:::modc
-      ASVC["AuthService"]:::existing
-      INT["AuthInterceptor<br/>unchanged — token rides along<br/>on paged + export requests"]:::existing
-      CMP --> ESVC
-      CMP --> TOAST
-      ESVC --> INT
-      ASVC --> INT
-    end
-    subgraph BE ["SPRING BOOT API · localhost:8181"]
-      direction TB
-      SEC["SecurityFilterChain<br/>✔ /employee/** now authenticated"]:::modc
-      EC["EmployeeController<br/>GET /employee?page&amp;size&amp;q → Page&lt;Employee&gt;<br/>GET /employee/export → text/csv"]:::modc
-      ADVICE["GlobalExceptionHandler<br/>@RestControllerAdvice<br/>ApiError { timestamp, status, message, path }"]:::newc
-      ES["EmployeeService<br/>+ findEmployees(Pageable, q)"]:::modc
-      CSV["CsvExportService<br/>streams employee rows"]:::newc
-      AS["AuthenticationService + JwtService"]:::existing
-      ER["EmployeeRepository<br/>+ findByNameContainingIgnoreCase…(q, Pageable)"]:::modc
-      AR["AuthRepository"]:::existing
-      SEC --> EC
-      EC --> ES
-      ES --> ER
-      EC --> CSV
-      CSV --> ER
-      ADVICE -. "wraps all controllers ·<br/>structured JSON errors" .- EC
-      AS --> AR
-    end
-    DB[("MySQL · employeemanager<br/>employee · users")]:::store
-    INT == "HTTP · JSON" ==> SEC
-    ADVICE -. "error JSON surfaces as toast" .-> TOAST
-    ER --> DB
-    AR --> DB
-  `;
-
-  async function draw(id, def) {
-    const host = document.getElementById(id);
-    try {
-      const { svg } = await mermaid.render(id + "-svg", def);
-      host.innerHTML = svg;
-    } catch (e) {
-      host.innerHTML = '<div class="loading-note">Diagram failed to render: ' + e.message + "</div>";
+  function wirePath(a, b) {
+    const o = board.getBoundingClientRect(), p = $(a).getBoundingClientRect(), q = $(b).getBoundingClientRect();
+    const X = v => v - o.left, Y = v => v - o.top;
+    const sameRow = p.top < q.bottom && q.top < p.bottom;
+    if (sameRow) {
+      const y = Y((Math.max(p.top, q.top) + Math.min(p.bottom, q.bottom)) / 2);
+      return p.left > q.left ? `M${X(p.left)} ${y}H${X(q.right)}` : `M${X(p.right)} ${y}H${X(q.left)}`;
     }
+    const down = p.top < q.top, y1 = Y(down ? p.bottom : p.top), y2 = Y(down ? q.top : q.bottom);
+    const l = Math.max(p.left, q.left), r = Math.min(p.right, q.right);
+    // Side pieces connect near their right edge, clear of the tier label
+    const at = $(a).classList.contains('c1') && $(b).classList.contains('c1') ? .86 : .5;
+    if (r > l) return `M${X(l + (r - l) * at)} ${y1}V${y2}`;
+    const toLeft = q.left < p.left;
+    const x1 = toLeft ? p.left + p.width * .2 : p.left + p.width / 2;
+    const x2 = toLeft ? q.left + q.width / 2 : q.left + q.width * .2;
+    const mid = (y1 + y2) / 2;
+    return `M${X(x1)} ${y1}V${mid}H${X(x2)}V${y2}`;
   }
-  await draw("diagram-a", diagramA);
-  await draw("diagram-b", diagramB);
 
-  // ---- Enlarge dialog ----
-  const dlg = document.getElementById("zoomDialog");
-  const body = document.getElementById("zoomBody");
-  const title = document.getElementById("zoomTitle");
-  function openZoom(id) {
-    const host = document.getElementById(id);
-    const svg = host.querySelector("svg");
-    if (!svg) return;
-    body.innerHTML = "";
-    const clone = svg.cloneNode(true);
-    clone.style.maxWidth = "none";
-    body.appendChild(clone);
-    title.textContent = host.dataset.fig || "Figure";
-    dlg.showModal();
+  function draw(animate) {
+    const r = REQUESTS[req], t = r.both || r[view], ids = t.path.split(' ');
+    const on = ids.slice(1).map((id, i) => [ids[i], id]).concat(t.extra || []);
+    svg.replaceChildren();
+    const add = (a, b, cls) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      el.setAttribute('d', wirePath(a, b));
+      const aside = [a, b].some(id => $(id).classList.contains('c1'));
+      el.setAttribute('class', `wire ${cls}${aside ? ' aside' : ''}`);
+      svg.append(el);
+      return el;
+    };
+    WIRES.forEach(([a, b, later]) => add(a, b, later && view === 'today' ? 'off' : ''));
+    on.forEach(([a, b], i) => {
+      const el = add(a, b, t.bad && i === on.length - 1 ? 'on stop' : 'on');
+      if (!animate || calm.matches || !el.animate) return;
+      const len = el.getTotalLength();
+      el.animate([{ strokeDasharray: `${len} ${len}`, strokeDashoffset: len }, { strokeDasharray: `${len} ${len}`, strokeDashoffset: 0 }],
+        { duration: 260, delay: i * 90, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+    });
+    const lit = new Set(on.flat()), halt = t.bad ? ids[ids.length - 1] : null;
+    board.querySelectorAll('.node').forEach(n => {
+      n.classList.toggle('on', lit.has(n.id) && n.id !== halt);
+      n.classList.toggle('halt', n.id === halt);
+    });
   }
-  document.querySelectorAll("button.enlarge").forEach(b =>
-    b.addEventListener("click", () => openZoom(b.dataset.target)));
-  document.querySelectorAll(".diagram").forEach(d =>
-    d.addEventListener("click", () => openZoom(d.id)));
-  document.getElementById("zoomClose").addEventListener("click", () => dlg.close());
-  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+  function render() {
+    const r = REQUESTS[req], t = r.both || r[view];
+    board.classList.toggle('mvp', view === 'mvp');
+    document.querySelectorAll('[data-mvp]').forEach(s => { s.innerHTML = view === 'mvp' ? s.dataset.mvp : s.dataset.today; });
+    document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+    document.querySelectorAll('[data-req]').forEach(b => b.setAttribute('aria-pressed', b.dataset.req === req));
+    steps.innerHTML = `<ol>${t.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol><p class="result${t.bad ? ' bad' : ''}">${t.result}</p>`;
+    draw(true);
+  }
+
+  document.querySelectorAll('[data-req]').forEach(b => b.addEventListener('click', () => {
+    req = b.dataset.req;
+    if (req === 'export') view = 'mvp';
+    render();
+  }));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    view = b.dataset.view;
+    if (view === 'today' && req === 'export') req = 'list';
+    render();
+  }));
+
+  render();
+  new ResizeObserver(() => draw(false)).observe(board);
+  if (document.fonts) document.fonts.ready.then(() => draw(false));
+})();
 </script>
 </body>
 </html>
