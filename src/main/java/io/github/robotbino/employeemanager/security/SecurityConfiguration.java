@@ -32,7 +32,6 @@ public class SecurityConfiguration {
                         //Everything that I have in here are authentication related methods
                         .requestMatchers("/api/v1/auth/**"
                         ).permitAll()
-                        .requestMatchers("/employee/**").permitAll()
                         .anyRequest()
                         .authenticated()
                 )

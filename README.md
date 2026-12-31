@@ -214,17 +214,13 @@ Authorization: Bearer {token}
 ## Configuration
 
 ### JWT Secret Key
-The JWT secret key is currently hardcoded in `JwtService.java`. For production:
-1. Move the secret to `application.properties`:
-```properties
-jwt.secret=your-256-bit-secret-key-here
+The signing key is read from `JWT_SECRET`, and the application does not start without it.
+For local development, copy `.env.example` to `.env` in the project root and paste in a key generated with:
+```bash
+openssl rand -base64 32
 ```
-
-2. Update `JwtService.java` to use `@Value` annotation:
-```java
-@Value("${jwt.secret}")
-private String secretKey;
-```
+`.env` is ignored by git. In production, set `JWT_SECRET` as an environment variable instead.
+Changing the key logs everyone out.
 
 ### Token Expiration
 To change token expiration time, modify this line in `JwtService.java`:

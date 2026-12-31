@@ -5,6 +5,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import java.security.Key;
@@ -15,7 +16,13 @@ import java.util.function.Function;
 
 @Service
 public class JwtService {
-    private static final String My_Secret_Key="1da87d4eeb304e6967f0c2050f8e27bb8a7083d09490c2fbea1f3fe19105ac79";
+    private final String secretKey;
+
+    //The key comes from the JWT_SECRET environment variable or the local .env file, never from the code
+    public JwtService(@Value("${jwt.secret}") String secretKey) {
+        this.secretKey = secretKey;
+    }
+
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
     }
@@ -59,7 +66,7 @@ public class JwtService {
     }
     private Key getSignInKey()
     {
-        byte[] keyBytes = Decoders.BASE64.decode(My_Secret_Key);
+        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
