@@ -145,7 +145,6 @@
   .effort li { font-size: .875rem; line-height: 1.4; color: var(--text-2); min-width: 0; }
   .effort li::before { content: ""; display: block; height: 14px; border-radius: 4px; margin-bottom: 10px; border: 1.5px solid var(--accent); }
   .effort .done::before { background: var(--accent); }
-  .effort .half::before { background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
   .effort b { display: block; color: var(--text); font-weight: 600; }
 
   .change { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px 56px; padding: 44px 0; border-top: 1px solid var(--border-strong); }
@@ -240,7 +239,7 @@
           <p>API: Spring Boot <code>localhost:8181</code></p>
           <div class="grid">
             <div class="node wide r1" id="sec"><b>Security filter chain</b><span>Checks the token. Only <code>/api/v1/auth/**</code> is open without one</span></div>
-            <div class="node c1 r2 planned" id="handler" data-mark><b>GlobalException<wbr>Handler</b><span data-mvp="Turns errors into clear JSON">Planned in CO-01</span><i>New</i></div>
+            <div class="node c1 r2" id="handler"><b>GlobalException<wbr>Handler</b><span>Turns errors into clear JSON</span></div>
             <div class="node c2 r2" id="ec" data-mark><b>EmployeeController</b><span data-mvp="Adds paging, search and export"><code>/employee/**</code></span><i>Changed</i></div>
             <div class="node c3 r2" id="ac"><b>Authentication<wbr>Controller</b><span><code>/api/v1/auth/**</code></span></div>
             <div class="node c1 r3 planned" id="csv" data-mark><b>CsvExportService</b><span data-mvp="Writes employees as CSV">Planned in CO-03</span><i>New</i></div>
@@ -282,7 +281,7 @@
 
     <ol class="effort" aria-label="Original estimates, about two days in total">
       <li class="done"><b>CO-00</b>15 min</li>
-      <li class="half"><b>CO-01</b>Half a day</li>
+      <li class="done"><b>CO-01</b>Half a day</li>
       <li><b>CO-02</b>One day</li>
       <li><b>CO-03</b>2 to 3 hours</li>
     </ol>
@@ -303,18 +302,17 @@
       </div>
     </article>
 
-    <article class="change">
+    <article class="change is-done">
       <div>
         <h3>Give errors a clear shape</h3>
-        <p class="meta"><strong>Frontend done, backend next</strong>CO-01, estimated at half a day</p>
+        <p class="meta"><strong>Done</strong>CO-01, estimated at half a day</p>
       </div>
       <div class="text">
-        <p>Add one <code>@RestControllerAdvice</code> that returns <code>ApiError { timestamp, status, message, path }</code>. An unknown employee becomes a 404 and anything unexpected becomes a 500.</p>
-        <p>Today any unhandled error reaches the browser as a 403, so the app signs the user out. The toast messages that will show these errors are already built.</p>
-        <p class="why"><b>Why it matters:</b> both sides agree on what an error looks like, and one failed save no longer ends someone's session.</p>
+        <p>One <code>@RestControllerAdvice</code> returns <code>ApiError { timestamp, status, message, path }</code>. An unknown employee is a 404, invalid details are a 400, a wrong password is a 401, and anything unexpected is a 500 that hides the internal details.</p>
+        <p class="why"><b>Why it matters:</b> errors used to reach the browser as a 403, which signed the user out. Now both sides agree on what an error looks like, and one failed save no longer ends someone's session.</p>
         <dl class="files">
-          <div><dt>Backend</dt><dd>New <code>GlobalExceptionHandler</code> and <code>ApiError</code>. Maps <code>EmployeeNotFoundException</code> to 404.</dd></div>
-          <div><dt>Frontend</dt><dd>Done. <code>ToastService</code> replaced every <code>alert()</code> and already reads the error's <code>message</code>.</dd></div>
+          <div><dt>Backend</dt><dd><code>GlobalExceptionHandler</code> and <code>ApiError</code> in the <code>common</code> package, with tests in <code>GlobalExceptionHandlerTest</code></dd></div>
+          <div><dt>Frontend</dt><dd><code>ToastService</code> replaced every <code>alert()</code>. The forms show the error's <code>message</code>.</dd></div>
         </dl>
       </div>
     </article>
@@ -366,7 +364,7 @@
   const WIRES = [
     ['home', 'toast'], ['home', 'esvc'], ['login', 'asvc'], ['esvc', 'int'], ['asvc', 'int'], ['int', 'sec'],
     ['sec', 'ec'], ['sec', 'ac'], ['ec', 'es'], ['ac', 'as'], ['es', 'er'], ['as', 'ar'], ['er', 'temp'], ['ar', 'tauth'],
-    ['ec', 'handler', true], ['handler', 'toast', true], ['ec', 'csv', true], ['csv', 'er', true]
+    ['ec', 'handler'], ['handler', 'toast'], ['ec', 'csv', true], ['csv', 'er', true]
   ];
 
   const signedIn = 'The security chain checks the token and loads the account it belongs to.';
@@ -390,16 +388,10 @@
         'The list asks for data with a token older than 24 hours.', 'The security chain rejects it before any controller runs.',
         'The interceptor sees the 403 and clears the token.'],
         result: '403: the user is back at the login page. No data was read.' } },
-    error: {
-      today: { path: 'home esvc int sec ec es', bad: true, steps: [
-        'The user saves a change, and the token is fine.', 'Something fails in the service or database.',
-        'Nothing handles the error, so Spring forwards it to <code>/error</code>, which also needs a login.'],
-        result: '403: the real problem is hidden and the user is signed out.' },
-      mvp: { path: 'home esvc int sec ec es', extra: [['ec', 'handler'], ['handler', 'toast']], steps: [
-        'The user saves a change, and the token is fine.', 'Something fails in the service or database.',
-        'GlobalExceptionHandler turns it into an <code>ApiError</code> with the right status.'],
-        result: '404 or 500: a toast explains the problem and the user stays signed in.' }
-    },
+    error: { both: { path: 'home esvc int sec ec es', extra: [['ec', 'handler'], ['handler', 'toast']], steps: [
+        'The user saves a change, and the token is fine.', 'The employee is gone, the details are invalid, or something breaks.',
+        'GlobalExceptionHandler turns the error into an <code>ApiError</code> with the right status.'],
+        result: '400, 404 or 500: a toast explains the problem and the user stays signed in.' } },
     export: { mvp: { path: 'home esvc int sec ec csv er temp', steps: [
         'The button asks for <code>GET /employee/export</code>.', 'The interceptor adds the token.', signedIn,
         'CsvExportService writes the employees out as CSV.'],

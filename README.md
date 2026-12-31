@@ -10,7 +10,7 @@ This project demonstrates a Spring Security 6 filter chain assembled by hand (a 
 a `DaoAuthenticationProvider`, BCrypt), JPA entities on MySQL, and plain CRUD over one resource. It is
 a learning project and says so: [Known Limitations](#known-limitations) lists what is still open, and
 [`docs/architecture-mvp.html`](docs/architecture-mvp.html) scopes the four changes that would take it
-to an MVP. The first, requiring a token on the employee endpoints, is done.
+to an MVP. The first two, requiring a token and returning clear errors, are done.
 
 [![Java](https://img.shields.io/badge/Java-17-ED8B00)](https://adoptium.net/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3.4-6DB33F)](https://spring.io/projects/spring-boot)
@@ -92,7 +92,7 @@ to an MVP. The first, requiring a token on the employee endpoints, is done.
     │   │   ├── employee/
     │   │   │   ├── Employee.java                 # Employee entity (table employee)
     │   │   │   ├── EmployeeController.java       # /employee/**
-    │   │   │   ├── EmployeeNotFoundException.java # Thrown for an unknown employee id (no handler yet)
+    │   │   │   ├── EmployeeNotFoundException.java # Thrown for an unknown employee id
     │   │   │   ├── EmployeeRepository.java       # findEmployeeById, deleteEmployeeById
     │   │   │   └── EmployeeService.java          # CRUD; assigns the UUID employeeCode
     │   │   ├── auth/
@@ -105,6 +105,9 @@ to an MVP. The first, requiring a token on the employee endpoints, is done.
     │   │   │       ├── AuthenticationRequest.java    # Login request
     │   │   │       ├── AuthenticationResponse.java   # { "access_token": ... }
     │   │   │       └── RegisterRequest.java          # Registration request
+    │   │   ├── common/
+    │   │   │   ├── ApiError.java                 # The JSON body of an error
+    │   │   │   └── GlobalExceptionHandler.java   # Maps exceptions to ApiError and a status
     │   │   └── security/
     │   │       ├── ApplicationConfig.java        # UserDetailsService, DaoAuthenticationProvider, BCrypt
     │   │       ├── CorsConfig.java               # Allowed origins and methods
@@ -115,7 +118,9 @@ to an MVP. The first, requiring a token on the employee endpoints, is done.
     │       └── application.yml                   # Port, datasource, JPA, JWT and logging settings
     └── test/java/io/github/robotbino/employeemanager/
         ├── EmployeeManagerApplicationTests.java  # contextLoads (needs MySQL)
-        └── employee/EmployeeControllerSecurityTest.java  # Token rules for /employee/** (no database)
+        ├── common/GlobalExceptionHandlerTest.java        # Error statuses and messages (no database)
+        ├── employee/EmployeeControllerSecurityTest.java  # Token rules for /employee/** (no database)
+        └── employee/EmployeeServiceTest.java             # Unknown ids on update and delete (no database)
 ```
 
 Code is packaged by feature: a change to employees stays inside `employee/`.
@@ -193,6 +198,26 @@ The application starts on `http://localhost:8181` (`server.port` in `application
 client is expected on `http://localhost:4200`, and any other `http://localhost` port is allowed too.
 
 ## API Endpoints
+
+### Errors
+
+Errors raised while handling a request share one shape:
+```json
+{
+  "timestamp": "2026-12-31T12:00:00Z",
+  "status": 404,
+  "message": "Employee 7 was not found.",
+  "path": "/employee/find/7"
+}
+```
+
+| Status | When |
+|---|---|
+| `400` | The body is malformed, or a value is missing or too long |
+| `401` | The email or password is wrong at login |
+| `403` | The token is missing, expired or invalid. Spring writes this body, so it has no `message` |
+| `404` | The employee or the URL does not exist |
+| `500` | Anything unexpected. The details go to the log, not to the client |
 
 ### Authentication Endpoints
 
@@ -279,8 +304,7 @@ Authorization: Bearer {token}
 GET /employee/find/{id}
 Authorization: Bearer {token}
 ```
-`200 OK` with the employee. An unknown id throws `EmployeeNotFoundException`, which has no handler, so
-the response is a `403`, not a `404` (see [Known Limitations](#known-limitations)).
+`200 OK` with the employee. An unknown id is a `404`.
 
 #### Add New Employee
 ```http
@@ -314,14 +338,14 @@ Content-Type: application/json
   "imageUrl": "https://example.com/image.jpg"
 }
 ```
-`200 OK` with the updated employee. Send the whole record; the `id` must belong to an existing row.
+`200 OK` with the updated employee. Send the whole record; an unknown `id` is a `404`.
 
 #### Delete Employee
 ```http
 DELETE /employee/delete/{id}
 Authorization: Bearer {token}
 ```
-`200 OK` with an empty body.
+`200 OK` with an empty body. An unknown id is a `404`.
 
 ## Security Features
 
@@ -391,6 +415,8 @@ chatty for anything else; turn it down before deploying.
 - `EmployeeControllerSecurityTest` checks that every employee endpoint rejects a request without a
   token, that a valid token works, and that expired, malformed, wrongly signed and unknown-user tokens
   are rejected. It needs no database.
+- `GlobalExceptionHandlerTest` checks the status and message of each kind of error, and
+  `EmployeeServiceTest` checks unknown ids. Neither needs a database.
 - `EmployeeManagerApplicationTests` is the Spring Initializr `contextLoads()` test. It boots the full
   context against the MySQL in `application.yml`, so it fails when that database is not running, and
   it needs `JWT_SECRET` and `DB_PASSWORD`.
@@ -423,8 +449,7 @@ that `DB_PASSWORD` in `.env` is right, and that the username in `application.yml
 
 ### Issue: 403 on a request
 **Solution**: check the header reads `Authorization: Bearer <token>` and the token is under 24 hours
-old. Tokens issued before the signing key changed no longer work. If the token is fine, an unhandled
-server error also shows up as a `403` today; check the application log.
+old. Tokens issued before the signing key changed no longer work.
 
 ### Issue: `Could not resolve placeholder 'JWT_SECRET'` (or `'DB_PASSWORD'`)
 **Solution**: create `.env` from `.env.example`, and run the app with the project root as its working
@@ -433,22 +458,15 @@ directory.
 ### Issue: Token Expired
 **Solution**: log in again to get a new token. Tokens expire after 24 hours.
 
-### Issue: 403 from `GET /employee/find/{id}` with a valid token
-**Solution**: the id probably does not exist. `EmployeeNotFoundException` has no exception handler yet
-(CO-01 in the architecture doc adds it).
-
 ### Issue: CORS Errors
 **Solution**: CORS is configured in `CorsConfig.java`, which allows any `http://localhost` port with
 `GET`, `POST`, `PUT`, `DELETE` and `OPTIONS`. Add your origin there if your client runs elsewhere.
 
 ## Known Limitations
 
-These are stated plainly rather than hidden. The first three are the subject of
+These are stated plainly rather than hidden. The first two are the subject of
 [`docs/architecture-mvp.html`](docs/architecture-mvp.html).
 
-- **No error contract.** `EmployeeNotFoundException` has no `@ControllerAdvice`. Unhandled errors are
-  forwarded to `/error`, which itself needs a login, so the client sees a `403` instead of a `404` or
-  `500`. CO-01 adds a global handler.
 - **No pagination or search.** `GET /employee/all` returns every row. CO-02 replaces it with a paged,
   searchable endpoint.
 - **No export.** CO-03 adds a CSV export endpoint.
@@ -463,7 +481,7 @@ These are stated plainly rather than hidden. The first three are the subject of
   transactions, JDBC and Spring Security at `DEBUG`, with `show-sql` on and
   `org.hibernate.type.descriptor.sql.BasicBinder` at `TRACE`, which is meant to print every bound
   SQL parameter. Fine on a laptop, not anywhere else.
-- **Few tests.** Only the token rules are covered. `contextLoads` still needs a live MySQL.
+- **Few tests.** Only the token rules, error handling and unknown ids are covered. `contextLoads` still needs a live MySQL.
 - **No CI.** Nothing runs on push.
 - **No deployed instance.** Everything runs locally.
 
@@ -472,7 +490,7 @@ These are stated plainly rather than hidden. The first three are the subject of
 The four MVP change orders come first, in the order the architecture doc gives them:
 
 - [x] **CO-00**: require a token on `/employee/**` (`permitAll` → `authenticated()`)
-- [ ] **CO-01**: a global error contract (`@RestControllerAdvice`, `EmployeeNotFoundException` → 404)
+- [x] **CO-01**: a global error contract (`@RestControllerAdvice`, `EmployeeNotFoundException` → 404)
 - [ ] **CO-02**: server-side pagination and search on the employee list
 - [ ] **CO-03**: CSV export of the employee list
 

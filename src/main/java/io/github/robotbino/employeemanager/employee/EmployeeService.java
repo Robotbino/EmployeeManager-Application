@@ -32,6 +32,7 @@ public class EmployeeService {
     //Update Employee records
     public Employee updateEmployee(Employee employee)
     {
+        requireExisting(employee.getId());
         return employeeRepository.save(employee);
     }
     //Delete employee records
@@ -39,12 +40,20 @@ public class EmployeeService {
     public Employee findEmployeeById(Long id)
     {
         return employeeRepository.findEmployeeById(id)
-                .orElseThrow(() -> new EmployeeNotFoundException("User by id" + id + "was not found"));
+                .orElseThrow(() -> new EmployeeNotFoundException(id));
     }
 
     //Delete employee records
     @Transactional
     public void deleteEmployee(Long id){
+        requireExisting(id);
         employeeRepository.deleteEmployeeById(id);
+    }
+
+    //Gives a clear 404. Otherwise deleting an unknown id reports success and updating one fails with a misleading error
+    private void requireExisting(Long id) {
+        if (id == null || !employeeRepository.existsById(id)) {
+            throw new EmployeeNotFoundException(id);
+        }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.robotbino.employeemanager.security;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Configurable;
 import org.springframework.context.annotation.Bean;
@@ -32,6 +33,8 @@ public class SecurityConfiguration {
                         //Everything that I have in here are authentication related methods
                         .requestMatchers("/api/v1/auth/**"
                         ).permitAll()
+                        //Lets Spring's /error page answer, so an error keeps its real status instead of a 403
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest()
                         .authenticated()
                 )
