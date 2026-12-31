@@ -25,29 +25,30 @@ A Spring Boot REST API application with JWT authentication for managing employee
 ## Project Structure
 
 ```
-com.EmployeeManager.Application
-├── Models
-│   ├── AuthUser.java          # User entity for authentication
-│   ├── Employee.java           # Employee entity
-│   └── Role.java               # User roles enum (USER, ADMIN)
-├── Repositories
-│   ├── AuthRepository.java     # User data access
-│   └── employeeRepo.java       # Employee data access
-├── Services
-│   ├── AuthenticationService.java  # Authentication business logic
-│   ├── EmployeeService.java        # Employee business logic
-│   └── JwtService.java             # JWT token operations
-├── Controllers
-│   ├── AuthenticationController.java  # Authentication endpoints
-│   └── EmployeeController.java        # Employee CRUD endpoints
-├── Configuration
-│   ├── ApplicationConfig.java         # Spring configuration beans
-│   ├── SecurityConfiguration.java     # Security settings
-│   └── JwtAuthenticationFilter.java   # JWT request filter
-└── Authentication
-    ├── AuthenticationRequest.java     # Login request DTO
-    ├── AuthenticationResponse.java    # Auth response with token
-    └── RegisterRequest.java           # Registration request DTO
+io.github.robotbino.employeemanager
+├── EmployeeManagerApplication.java
+├── employee                               # Everything about employees
+│   ├── Employee.java                      # Employee entity
+│   ├── EmployeeController.java            # Employee CRUD endpoints
+│   ├── EmployeeNotFoundException.java
+│   ├── EmployeeRepository.java            # Employee data access
+│   └── EmployeeService.java               # Employee business logic
+├── auth                                   # Registration and login
+│   ├── AuthenticationController.java      # Authentication endpoints
+│   ├── AuthenticationService.java         # Authentication business logic
+│   ├── AuthRepository.java                # User data access
+│   ├── AuthUser.java                      # User entity for authentication
+│   ├── Role.java                          # User roles enum (USER, ADMIN)
+│   └── dto
+│       ├── AuthenticationRequest.java     # Login request DTO
+│       ├── AuthenticationResponse.java    # Auth response with token
+│       └── RegisterRequest.java           # Registration request DTO
+└── security                               # Cross-cutting security setup
+    ├── ApplicationConfig.java             # Authentication beans
+    ├── CorsConfig.java                    # CORS rules
+    ├── JwtAuthenticationFilter.java       # JWT request filter
+    ├── JwtService.java                    # JWT token operations
+    └── SecurityConfiguration.java         # Security settings
 ```
 
 ## Prerequisites
